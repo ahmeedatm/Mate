@@ -88,8 +88,10 @@ La CI reste courte : seulement des jobs rapides. Rien de lourd en PR (ni émulat
 
 | Zone | Fichiers | Contrôles |
 |---|---|---|
-| backend | `backend/**` | `backend`, `e2e` |
-| android | `app/**`, `*.gradle*`, `gradle/**`, `gradlew*` | `android` |
+| backend | `backend/**`, `scripts/**`, `TabletTemplates.kt` | `backend`, `e2e` |
+| android | `app/**`, `*.gradle*`, `gradle.properties`, `gradle/**`, `gradlew*`, `.editorconfig`, et ce que ses tests lisent du backend (`backend/config/**`, `backend/src/screens.ts`) | `android` |
+
+Un test qui lit un fichier de l'autre zone ajoute ce fichier aux motifs de `ci.yml` et à `backend/test/ci-zones.test.ts`.
 
 Sur un tag `vX.Y.Z` seulement : `.github/workflows/release.yml` (jobs `android`, `backend`, `publier` ; section Release). PR étiquetée `essai` : `.github/workflows/essai.yml` puis `essai-publication.yml` (section Déployer un essai depuis une PR). `helper-windows` n'a pas encore de job GitHub : `npm run build:helper` à la main.
 

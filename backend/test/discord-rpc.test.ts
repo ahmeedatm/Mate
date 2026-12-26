@@ -210,6 +210,8 @@ describe("Discord RPC : appel en cours", () => {
       { id: A, name: "alice", avatar: true, speaking: false },
       { id: B, name: "Bobby", avatar: false, speaking: false },
     ]);
+    // Les abonnements au salon partent juste après la liste des participants : on attend leur arrivée.
+    await until(() => sent("SUBSCRIBE").length >= 6);
     const subs = sent("SUBSCRIBE").map((f) => `${f.evt}:${f.args?.channel_id ?? ""}`);
     for (const evt of ["VOICE_STATE_CREATE", "VOICE_STATE_UPDATE", "VOICE_STATE_DELETE", "SPEAKING_START", "SPEAKING_STOP"])
       assert.ok(subs.includes(`${evt}:900`), evt);

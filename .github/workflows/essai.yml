@@ -39,7 +39,8 @@ jobs:
           path: |
             .gradle-home/caches/
             .gradle-home/wrapper/
-          key: gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'app/build.gradle.kts') }}
+          key: gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle.kts', 'app/build.gradle.kts') }}
+          restore-keys: gradle-
       - name: APK d'essai non signé
         env:
           IDFM_TOKEN: ${{ secrets.IDFM_TOKEN }}
