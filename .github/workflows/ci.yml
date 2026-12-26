@@ -40,11 +40,13 @@ jobs:
           fi
           FILES=$(git diff --name-only HEAD^1 HEAD)
           zone() {
-            if printf '%s\n' "$FILES" | grep -qE "$2|^\.github/workflows/"; then V=true; else V=false; fi
+            if grep -qE "$2|^\.github/workflows/" <<< "$FILES"; then V=true; else V=false; fi
             echo "$1=$V" | tee -a "$GITHUB_OUTPUT"
           }
-          zone backend '^backend/'
-          zone android '^(app/|gradle/|gradlew|[^/]*\.gradle)'
+          # Les tests de chaque zone lisent aussi des fichiers de l'autre (textes, touches et templates qui doivent
+          # concorder) et les scripts de publication : backend/test/ci-zones.test.ts vérifie ces deux motifs.
+          zone backend '^(backend|scripts)/|/TabletTemplates\.kt$'
+          zone android '^(app/|gradle/|gradlew|gradle\.properties|\.editorconfig|[^/]*\.gradle)|^backend/(config/|src/screens\.ts$)'
 
   # Format (prettier --check), typecheck, puis tests d'intégration sous c8 : échoue si la couverture passe sous les
   # seuils de backend/.c8rc.json. Image avec git : le test de purge-essais lit un vrai historique git.
@@ -126,7 +128,8 @@ jobs:
           path: |
             .gradle-home/caches/
             .gradle-home/wrapper/
-          key: gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'app/build.gradle.kts') }}
+          key: gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle.kts', 'app/build.gradle.kts') }}
+          restore-keys: gradle-
       - run: ./gradlew --no-daemon --console=plain ktlintCheck testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
