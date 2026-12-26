@@ -450,8 +450,6 @@
     <string name="links_added_status">%1$s added to Media</string>
     <string name="links_removed_status">%1$s removed from Media</string>
     <string name="computer_volume">Computer sound</string>
-    <string name="volume_down">Turn the computer sound down</string>
-    <string name="volume_up">Turn the computer sound up</string>
     <string name="mute_toggle">Mute or unmute the computer sound</string>
     <string name="mic_toggle">Mute or unmute the computer mic</string>
     <string name="muted">Muted</string>
@@ -1715,7 +1713,6 @@
     <string name="perf_pill_none">–</string>
     <string name="perf_pill_desc">%1$s, %2$d %%</string>
     <string name="perf_ram_gb">%1$s / %2$s GB</string>
-    <string name="perf_fan">Fan</string>
     <string name="perf_fan_rpm">%1$s rpm</string>
     <string name="perf_fan_stopped">Stopped</string>
     <string name="perf_unavailable">Not available on this computer</string>
@@ -1976,7 +1973,6 @@
     <string name="valorant_rr">%1$d RR</string>
     <string name="valorant_level">level %1$d</string>
     <string name="valorant_score">%1$d – %2$d</string>
-    <string name="valorant_col_rank">Rank</string>
     <string name="valorant_col_peak">Peak</string>
     <string name="valorant_col_kd">K/D</string>
     <string name="valorant_col_hs">HS</string>
@@ -2385,7 +2381,6 @@
     <string name="cp_pin_back_to_quest">Back to the quest</string>
     <string name="cp_no_quests">No active quest</string>
     <string name="cp_threads">Messages</string>
-    <string name="cp_no_threads">No messages</string>
     <string name="cp_phone_contacts">Contacts</string>
     <string name="cp_phone_tab_messages">Messages tab</string>
     <string name="cp_phone_tab_contacts">Contacts tab</string>

@@ -1190,5 +1190,3 @@ export function createAgents(deps: AgentsDeps) {
 
   return { hook, answer, list, ask, askTablet, refresh, tick, watch, start, stop, handleOf, send, focus, resume, interrupt, statusline };
 }
-
-export type Agents = ReturnType<typeof createAgents>;
