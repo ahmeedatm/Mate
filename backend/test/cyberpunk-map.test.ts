@@ -79,7 +79,17 @@ describe("pyramide de tuiles", () => {
     const before = await map.status();
     assert.deepEqual([before.status, before.done, before.total], ["absent", 0, 49]);
     await map.prepare();
-    await ready(map);
+    const seen: number[] = [];
+    await until(async () => {
+      const { status, done } = await map.status();
+      seen.push(done);
+      return status === "ready";
+    }, 60_000);
+    assert.deepEqual(
+      seen,
+      seen.toSorted((a, b) => a - b),
+      "l'avancement ne recule jamais",
+    );
     const s = await map.status();
     assert.deepEqual([s.done, s.total], [49, 49]);
     const [tx, ty] = tileOf(-1500, 2000);
