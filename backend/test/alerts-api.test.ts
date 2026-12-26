@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
-import { startServer, type TestServer } from "./server.ts";
+import { startServer, TOKEN, type TestServer } from "./server.ts";
 
 let door = "off";
 const haServer = http.createServer((req, res) => {
@@ -34,9 +34,22 @@ after(async () => {
   haServer.close();
 });
 
-/** Long-polling de la tablette : acquitte tous les ordres reçus (d'autres veilleurs en envoient) et rend les alertes. */
+/**
+ * Long-polling de la tablette : acquitte tous les ordres reçus (d'autres veilleurs en envoient) et rend les alertes. Rien
+ * en 500 ms (25 tours de veille) : la requête est coupée, comme une tablette partie, au lieu d'attendre ses 25 s.
+ */
 async function nextAlerts(): Promise<any[]> {
-  const { json } = await server.call("POST", "/tablet/poll", { state: {} });
+  const res = await fetch(`${server.url}/tablet/poll`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+    body: JSON.stringify({ state: {} }),
+    signal: AbortSignal.timeout(500),
+  }).catch((e) => {
+    if (e.name === "TimeoutError") return null;
+    throw e;
+  });
+  if (!res) return [];
+  const json = (await res.json()) as { commands: any[] };
   for (const c of json.commands) await server.call("POST", "/tablet/result", { id: c.id, ok: true });
   return json.commands.map((c: any) => c.command).filter((c: any) => c.type === "alert");
 }

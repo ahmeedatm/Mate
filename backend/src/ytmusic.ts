@@ -104,8 +104,3 @@ export function sendYtMusic(action: YtMusicAction): boolean {
   if (!browser) return false;
   return sendToExtension(browser, { action: "ytmusic", ...action });
 }
-
-/** Pour les tests : oublie tout. */
-export function resetYtMusic() {
-  reports.clear();
-}

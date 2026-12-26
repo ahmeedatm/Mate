@@ -152,5 +152,3 @@ export function createDesktop(deps: DesktopDeps) {
     interrupt: (pid: number, names: string[]) => typeInto(pid, names, [{ keys: "escape" }]),
   };
 }
-
-export type Desktop = ReturnType<typeof createDesktop>;

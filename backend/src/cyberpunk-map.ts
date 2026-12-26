@@ -175,23 +175,33 @@ export function createMap(opts: MapOptions) {
     return { boxes, index: tileIndex(boxes, AFFINE, tilesPerSide(LEVELS - 1)) };
   }
 
-  /** Un groupe : ses 64 tuiles de z3 dessinées, puis réduites en 16, 4 et 1 ; encodées quatre à la fois. */
-  async function processGroup(conv: Converter, g: { gx: number; gy: number }, data: Awaited<ReturnType<typeof loadBoxes>>) {
-    const side = SPAN * TILE;
-    const levels: Img[] = [];
-    levels[LEVELS - 1] = { w: side, h: side, data: Buffer.alloc(side * side * 3).fill(Buffer.from(BG)) };
+  /** Les 64 tuiles de z3 d'un groupe dessinées, puis réduites en 16, 4 et 1 ; null si aucune boîte n'y tombe (mer, bords de carte). */
+  function drawGroup(g: { gx: number; gy: number }, data: Awaited<ReturnType<typeof loadBoxes>>): Img[] | null {
     const per = tilesPerSide(LEVELS - 1);
-    for (let j = 0; j < SPAN; j++)
-      for (let i = 0; i < SPAN; i++) {
+    const drawn = range(SPAN).flatMap((j) =>
+      range(SPAN).flatMap((i) => {
         const tx = g.gx * SPAN + i;
         const ty = g.gy * SPAN + j;
         const boxes = data.index.get(ty * per + tx);
-        if (!boxes) continue;
-        const tile = renderTile(data.boxes, boxes, tx, ty, AFFINE);
-        for (let y = 0; y < TILE; y++)
-          tile.copy(levels[LEVELS - 1].data, ((j * TILE + y) * side + i * TILE) * 3, y * TILE * 3, (y + 1) * TILE * 3);
-      }
+        return boxes ? [{ i, j, tx, ty, boxes }] : [];
+      }),
+    );
+    if (drawn.length === 0) return null;
+    const side = SPAN * TILE;
+    const levels: Img[] = [];
+    levels[LEVELS - 1] = { w: side, h: side, data: Buffer.alloc(side * side * 3).fill(Buffer.from(BG)) };
+    for (const { i, j, tx, ty, boxes } of drawn) {
+      const tile = renderTile(data.boxes, boxes, tx, ty, AFFINE);
+      for (let y = 0; y < TILE; y++)
+        tile.copy(levels[LEVELS - 1].data, ((j * TILE + y) * side + i * TILE) * 3, y * TILE * 3, (y + 1) * TILE * 3);
+    }
     for (let z = LEVELS - 2; z >= 0; z--) levels[z] = halve(levels[z + 1]);
+    return levels;
+  }
+
+  /** Un groupe : ses tuiles dessinées puis encodées quatre à la fois ; un groupe vide n'a que la tuile de fond, recopiée. */
+  async function processGroup(conv: Converter, g: { gx: number; gy: number }, data: Awaited<ReturnType<typeof loadBoxes>>) {
+    const levels = drawGroup(g, data);
     const jobs = groupTiles(g);
     // La tuile vide est encodée une fois, avant les autres, pour être recopiée ensuite.
     if (!(await exists(path.join(opts.dir, "tmp", "vide.webp"))))
@@ -201,7 +211,8 @@ export function createMap(opts: MapOptions) {
       const results = await Promise.allSettled(
         jobs.slice(k, k + 4).map(({ z, x, y }) => {
           const n = 2 ** z;
-          return encodeTile(conv, crop(levels[z], (x - g.gx * n) * TILE, (y - g.gy * n) * TILE), tilePath(z, x, y));
+          const pixels = levels ? crop(levels[z], (x - g.gx * n) * TILE, (y - g.gy * n) * TILE) : blank;
+          return encodeTile(conv, pixels, tilePath(z, x, y));
         }),
       );
       const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
@@ -210,6 +221,8 @@ export function createMap(opts: MapOptions) {
   }
 
   let running: Promise<void> | null = null;
+  /** Groupes faits pendant une préparation, une fois comptés au départ : relire les 4165 tuiles à chaque état coûterait plus que dessiner. */
+  let progress: number | null = null;
   let error: string | undefined;
 
   async function run() {
@@ -219,9 +232,13 @@ export function createMap(opts: MapOptions) {
       const todo = [];
       for (const g of groups) if (!(await groupDone(g))) todo.push(g);
       if (todo.length === 0) return;
+      progress = groups.length - todo.length;
       const conv = await opts.converter();
       const data = await loadBoxes();
-      for (const g of todo) await processGroup(conv, g, data);
+      for (const g of todo) {
+        await processGroup(conv, g, data);
+        progress++;
+      }
     } finally {
       // Un nettoyage raté ne doit pas remplacer l'erreur d'origine ; tmp est vidé au prochain lancement.
       await fs.rm(path.join(opts.dir, "tmp"), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(() => {});
@@ -230,7 +247,8 @@ export function createMap(opts: MapOptions) {
 
   return {
     async status() {
-      const done = await doneCount();
+      // Sans attente pendant la préparation : un compte lu juste avant la fin donnerait « absent » juste après.
+      const done = progress ?? (await doneCount());
       const status = running ? "loading" : done === groups.length ? "ready" : error ? "error" : "absent";
       return {
         status,
@@ -252,7 +270,10 @@ export function createMap(opts: MapOptions) {
           error = e instanceof MapError ? e.message : "La préparation de la carte a échoué (détail dans le journal de l'ordinateur)";
           if (!(e instanceof MapError)) logFailure("préparation de la carte Cyberpunk", e);
         })
-        .finally(() => (running = null));
+        .finally(() => {
+          running = null;
+          progress = null;
+        });
     },
     /** Tuile servie, ou null si elle n'existe pas (hors pyramide ou pas encore faite). */
     async tile(z: number, x: number, y: number): Promise<Buffer | null> {

@@ -29,7 +29,7 @@ export const PROBE = "MATE?";
 const CODE_TTL_MS = 2 * 60_000;
 const MAX_ATTEMPTS = 3;
 
-export const name = computerName();
+const name = computerName();
 
 /** La page locale doit avoir été vue au premier plan depuis moins de ce délai (elle se rafraîchit toutes les 1,5 s). */
 const WAITING_TTL_MS = 5000;
