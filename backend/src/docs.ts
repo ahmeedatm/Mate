@@ -38,11 +38,13 @@ export async function listDocs(dir: string) {
   await fs.mkdir(config.docsDir, { recursive: true });
   const full = resolveDoc(dir);
   const entries = await fs.readdir(full, { withFileTypes: true });
-  const items = await Promise.all(
+  const found = await Promise.all(
     entries
       .filter((e) => !e.name.startsWith("."))
       .map(async (e) => {
-        const stat = await fs.stat(path.join(full, e.name));
+        // Lien cassé, fichier supprimé entre-temps : ignoré, le reste de la liste s'affiche.
+        const stat = await fs.stat(path.join(full, e.name)).catch(() => undefined);
+        if (!stat) return [];
         return {
           name: e.name,
           path: path.relative(config.docsDir, path.join(full, e.name)),
@@ -52,6 +54,7 @@ export async function listDocs(dir: string) {
         };
       }),
   );
+  const items = found.flat();
   // Dossiers d'abord, puis fichiers du plus récent au plus ancien : un fichier
   // déposé depuis le Mac apparaît en tête de liste sur la tablette.
   items.sort((a, b) => Number(b.kind === "dir") - Number(a.kind === "dir") || b.mtimeMs - a.mtimeMs);
@@ -81,9 +84,26 @@ function stamp() {
 export async function savePhoto(data: Buffer, extension = ".jpg") {
   const dir = path.join(config.docsDir, PHOTOS_DIR);
   await fs.mkdir(dir, { recursive: true });
-  const name = `photo-${stamp()}${extension}`;
-  await fs.writeFile(path.join(dir, name), data);
-  return path.join(PHOTOS_DIR, name);
+  return path.join(PHOTOS_DIR, await writeNew(dir, `photo-${stamp()}${extension}`, data));
+}
+
+/** Écrit `data` dans `dir` sous `name`, jamais par-dessus un fichier déjà là : « nom (2).ext ». Renvoie le nom pris. */
+async function writeNew(dir: string, name: string, data: Buffer) {
+  const { name: stem, ext } = path.parse(name);
+  for (let n = 1; ; n++) {
+    const free = n === 1 ? name : `${stem} (${n})${ext}`;
+    const full = path.join(dir, free);
+    try {
+      // "wx" : échoue si le fichier existe, donc deux envois simultanés ne s'écrasent pas.
+      await fs.writeFile(full, data, { flag: "wx" });
+      return free;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "EEXIST") continue;
+      // Disque plein, coupure : pas de fichier partiel listé comme un fichier valide.
+      await fs.rm(full, { force: true });
+      throw e;
+    }
+  }
 }
 
 const RESERVED_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
@@ -153,27 +173,11 @@ function shareName(filename: string) {
 
 /**
  * Fichier partagé depuis une autre appli de la tablette (« Partager » > Mate) : déposé à la racine du dossier
- * partagé sous le nom de [shareName], jamais par-dessus un fichier déjà là : « nom (2).ext ».
+ * partagé sous le nom de [shareName], sans rien remplacer ([writeNew]).
  */
 export async function saveShared(data: Buffer, filename: string) {
   await fs.mkdir(config.docsDir, { recursive: true });
-  const safe = shareName(filename);
-  const ext = path.extname(safe);
-  const stem = safe.slice(0, safe.length - ext.length);
-  for (let n = 1; ; n++) {
-    const name = n === 1 ? safe : `${stem} (${n})${ext}`;
-    const full = path.join(config.docsDir, name);
-    try {
-      // "wx" : échoue si le fichier existe, donc deux envois simultanés ne s'écrasent pas.
-      await fs.writeFile(full, data, { flag: "wx" });
-      return name;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === "EEXIST") continue;
-      // Disque plein, coupure : pas de fichier partiel listé comme un fichier valide.
-      await fs.rm(full, { force: true });
-      throw e;
-    }
-  }
+  return writeNew(config.docsDir, shareName(filename), data);
 }
 
 export const FRAME_DIR = "Cadre photo";
